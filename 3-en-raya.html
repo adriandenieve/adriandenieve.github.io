@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3 en Raya Online</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f14;
+    --surface: #1a1a24;
+    --surface2: #22222f;
+    --border: rgba(255,255,255,0.08);
+    --x-color: #ff4d6d;
+    --o-color: #4dc9ff;
+    --x-glow: rgba(255,77,109,0.3);
+    --o-glow: rgba(77,201,255,0.3);
+    --text: #f0f0f8;
+    --muted: rgba(240,240,248,0.45);
+    --accent: #7c6aff;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 420px; min-height: 100dvh; padding: 32px 20px 40px; }
+  .screen.active { display: flex; }
+
+  /* ── HOME ── */
+  .logo {
+    font-size: 48px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, var(--x-color), var(--accent), var(--o-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .tagline { color: var(--muted); font-size: 14px; margin-bottom: 48px; }
+
+  .mini-board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 48px;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  .mini-cell {
+    background: var(--surface);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800;
+  }
+  .mini-cell.x { color: var(--x-color); }
+  .mini-cell.o { color: var(--o-color); }
+
+  .btn-group { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+
+  .btn {
+    width: 100%;
+    padding: 18px;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+    letter-spacing: 0.3px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-danger {
+    background: rgba(255,77,109,0.15);
+    color: var(--x-color);
+    border: 1px solid rgba(255,77,109,0.3);
+  }
+  .btn-success {
+    background: rgba(77,201,255,0.15);
+    color: var(--o-color);
+    border: 1px solid rgba(77,201,255,0.3);
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── CARDS ── */
+  .card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* ── ROOM CODE ── */
+  .room-code-display {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-align: center;
+    padding: 16px;
+    background: rgba(124,106,255,0.1);
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(124,106,255,0.3);
+    cursor: pointer;
+    user-select: all;
+    margin-bottom: 8px;
+  }
+  .copy-hint { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 16px; }
+
+  .input-field {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: var(--text);
+    text-align: center;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+  .input-field:focus { border-color: var(--accent); }
+
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #f0a030;
+    display: inline-block;
+    margin-right: 8px;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .status-dot.connected { background: #4dff91; animation: none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .status-text { font-size: 14px; color: var(--muted); display: flex; align-items: center; margin-bottom: 20px; }
+
+  /* ── GAME SCREEN ── */
+  .game-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .player-badge {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    min-width: 90px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .player-badge.active-turn { border-color: var(--accent); box-shadow: 0 0 16px rgba(124,106,255,0.25); }
+  .player-badge .symbol { font-size: 28px; font-weight: 800; line-height: 1; }
+  .player-badge .label { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+  .symbol-x { color: var(--x-color); }
+  .symbol-o { color: var(--o-color); }
+
+  .turn-indicator {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    flex: 1;
+    padding: 0 8px;
+    line-height: 1.4;
+  }
+  .turn-indicator strong { color: var(--text); display: block; font-size: 11px; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── BOARD ── */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 340px;
+    aspect-ratio: 1;
+    margin-bottom: 28px;
+  }
+
+  .cell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 52px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.2s;
+    aspect-ratio: 1;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .cell:active { transform: scale(0.95); }
+  .cell.x-cell { color: var(--x-color); box-shadow: inset 0 0 20px var(--x-glow); }
+  .cell.o-cell { color: var(--o-color); box-shadow: inset 0 0 20px var(--o-glow); }
+  .cell.win-cell { background: rgba(124,106,255,0.15); border-color: var(--accent); animation: winPulse 0.6s ease; }
+  @keyframes winPulse { 0%{transform:scale(1)} 30%{transform:scale(1.1)} 100%{transform:scale(1)} }
+  .cell.disabled { cursor: not-allowed; }
+
+  /* ── SCOREBOARD ── */
+  .score-row {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .score-item {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    text-align: center;
+  }
+  .score-item .s-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .score-item .s-num { font-size: 28px; font-weight: 800; margin-top: 2px; }
+  .score-x .s-num { color: var(--x-color); }
+  .score-o .s-num { color: var(--o-color); }
+  .score-tie .s-num { color: var(--muted); }
+
+  /* ── RESULT OVERLAY ── */
+  .result-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,18,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 32px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .result-overlay.show { display: flex; }
+  .result-emoji { font-size: 80px; margin-bottom: 16px; animation: popIn 0.4s cubic-bezier(0.17,0.89,0.32,1.28); }
+  @keyframes popIn { 0%{transform:scale(0);opacity:0} 100%{transform:scale(1);opacity:1} }
+  .result-title { font-size: 28px; font-weight: 800; margin-bottom: 8px; text-align: center; }
+  .result-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; text-align: center; }
+  .result-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 260px; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 999;
+    transition: transform 0.3s cubic-bezier(0.17,0.89,0.32,1.28);
+    white-space: nowrap;
+    max-width: 90vw;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .back-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 8px 0;
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 24px;
+    align-self: flex-start;
+  }
+  .back-btn:active { opacity: 0.6; }
+
+  .spacer { flex: 1; }
+
+  .connecting-anim {
+    font-size: 40px;
+    margin-bottom: 16px;
+    animation: spin 2s linear infinite;
+  }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  p.sub { font-size: 14px; color: var(--muted); margin-bottom: 28px; text-align: center; line-height: 1.6; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 8px 0 16px; }
+</style>
+</head>
+<body>
+
+<!-- ══ HOME ══ -->
+<div id="screen-home" class="screen active">
+  <div class="logo">✕ ○</div>
+  <p class="tagline">3 en raya multijugador online</p>
+
+  <div class="mini-board">
+    <div class="mini-cell x">✕</div>
+    <div class="mini-cell"></div>
+    <div class="mini-cell o">○</div>
+    <div class="mini-cell"></div>
+    <div class="mini-cell x">✕</div>
+    <div class="mini-cell"></div>
+    <div class="mini-cell o">○</div>
+    <div class="mini-cell"></div>
+    <div class="mini-cell x">✕</div>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn btn-primary" onclick="goCreate()">Crear sala</button>
+    <button class="btn btn-secondary" onclick="goJoin()">Unirse a sala</button>
+  </div>
+</div>
+
+<!-- ══ CREATE ══ -->
+<div id="screen-create" class="screen">
+  <button class="back-btn" onclick="goHome()">← Volver</button>
+  <h2>Tu sala</h2>
+  <p class="sub">Comparte este código con tu amigo para que se una</p>
+
+  <div class="card">
+    <div class="card-title">Código de sala</div>
+    <div class="room-code-display" id="room-code-display" onclick="copyCode()">----</div>
+    <div class="copy-hint">Toca para copiar</div>
+
+    <div class="status-text">
+      <span class="status-dot" id="host-dot"></span>
+      <span id="host-status">Generando sala...</span>
+    </div>
+
+    <button class="btn btn-primary" id="share-btn" onclick="shareCode()" style="margin-bottom:8px">Compartir código</button>
+  </div>
+
+  <div class="card" id="waiting-card">
+    <div class="card-title">Esperando</div>
+    <p style="font-size:14px;color:var(--muted);text-align:center;line-height:1.7">
+      Cuando tu amigo ingrese el código, la partida comenzará automáticamente.<br><br>
+      Tú juegas con <strong style="color:var(--x-color)">✕</strong>
+    </p>
+  </div>
+</div>
+
+<!-- ══ JOIN ══ -->
+<div id="screen-join" class="screen">
+  <button class="back-btn" onclick="goHome()">← Volver</button>
+  <h2>Unirse a sala</h2>
+  <p class="sub">Ingresa el código que te compartió tu amigo</p>
+
+  <div class="card">
+    <div class="card-title">Código de sala</div>
+    <input class="input-field" id="join-input" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" autocorrect="off" spellcheck="false">
+
+    <div class="status-text" id="join-status-wrap" style="display:none">
+      <span class="status-dot" id="join-dot"></span>
+      <span id="join-status">Conectando...</span>
+    </div>
+
+    <button class="btn btn-primary" id="join-btn" onclick="doJoin()">Conectar</button>
+  </div>
+
+  <div class="card" style="background:rgba(77,201,255,0.05);border-color:rgba(77,201,255,0.15)">
+    <p style="font-size:13px;color:var(--muted);text-align:center">
+      Tú jugarás con <strong style="color:var(--o-color)">○</strong>
+    </p>
+  </div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="screen-game" class="screen">
+  <div class="game-header">
+    <div class="player-badge" id="badge-x">
+      <span class="symbol symbol-x">✕</span>
+      <span class="label" id="label-x">Tú</span>
+    </div>
+    <div class="turn-indicator">
+      <strong id="turn-label">TURNO</strong>
+      <span id="turn-text">Esperando...</span>
+    </div>
+    <div class="player-badge" id="badge-o">
+      <span class="symbol symbol-o">○</span>
+      <span class="label" id="label-o">Rival</span>
+    </div>
+  </div>
+
+  <div class="score-row">
+    <div class="score-item score-x">
+      <div class="s-label">✕ Gana</div>
+      <div class="s-num" id="score-x">0</div>
+    </div>
+    <div class="score-item score-tie">
+      <div class="s-label">Empates</div>
+      <div class="s-num" id="score-tie">0</div>
+    </div>
+    <div class="score-item score-o">
+      <div class="s-label">○ Gana</div>
+      <div class="s-num" id="score-o">0</div>
+    </div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <button class="btn btn-secondary" onclick="leaveGame()" style="width:100%;max-width:340px">Salir de la partida</button>
+</div>
+
+<!-- ══ RESULT OVERLAY ══ -->
+<div class="result-overlay" id="result-overlay">
+  <div class="result-emoji" id="result-emoji">🎉</div>
+  <div class="result-title" id="result-title">¡Ganaste!</div>
+  <div class="result-sub" id="result-sub">Eres el mejor</div>
+  <div class="result-btns">
+    <button class="btn btn-primary" id="rematch-btn" onclick="requestRematch()">Revancha</button>
+    <button class="btn btn-secondary" onclick="leaveGame()">Salir</button>
+  </div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+const PEERJS_CONFIG = {
+  host: '0.peerjs.com',
+  port: 443,
+  secure: true,
+  path: '/'
+};
+
+let peer = null;
+let conn = null;
+let mySymbol = null;
+let isHost = false;
+let board = Array(9).fill(null);
+let currentTurn = 'X';
+let gameActive = false;
+let scores = { X: 0, O: 0, tie: 0 };
+let rematchVotes = 0;
+let myCodeId = null;
+
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:4}, () => chars[Math.floor(Math.random()*chars.length)]).join('');
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+function showToast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function goHome() {
+  if (peer) { peer.destroy(); peer = null; }
+  conn = null; mySymbol = null; gameActive = false;
+  show('home');
+}
+
+function goCreate() {
+  show('create');
+  const code = genCode();
+  myCodeId = code;
+  document.getElementById('room-code-display').textContent = code;
+  document.getElementById('host-status').textContent = 'Generando sala...';
+  document.getElementById('host-dot').classList.remove('connected');
+
+  peer = new Peer(code, PEERJS_CONFIG);
+
+  peer.on('open', id => {
+    myCodeId = id;
+    document.getElementById('room-code-display').textContent = id;
+    document.getElementById('host-status').textContent = 'Sala lista — esperando rival';
+  });
+
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') {
+      const newCode = genCode();
+      peer.destroy();
+      peer = new Peer(newCode, PEERJS_CONFIG);
+      peer.on('open', id => {
+        myCodeId = id;
+        document.getElementById('room-code-display').textContent = id;
+        document.getElementById('host-status').textContent = 'Sala lista — esperando rival';
+      });
+      peer.on('connection', onConnection);
+      peer.on('error', () => {});
+    }
+  });
+
+  peer.on('connection', onConnection);
+  isHost = true; mySymbol = 'X';
+}
+
+function onConnection(c) {
+  conn = c;
+  document.getElementById('host-dot').classList.add('connected');
+  document.getElementById('host-status').textContent = '¡Rival conectado!';
+
+  conn.on('open', () => {
+    conn.send({ type: 'welcome', symbol: 'O' });
+    setTimeout(() => startGame(), 600);
+  });
+
+  conn.on('data', handleData);
+  conn.on('close', onDisconnect);
+}
+
+function goJoin() { show('join'); }
+
+function doJoin() {
+  const code = document.getElementById('join-input').value.trim().toUpperCase();
+  if (code.length < 4) { showToast('Ingresa el código de 4 letras'); return; }
+
+  document.getElementById('join-status-wrap').style.display = 'flex';
+  document.getElementById('join-status').textContent = 'Conectando...';
+  document.getElementById('join-dot').classList.remove('connected');
+  document.getElementById('join-btn').disabled = true;
+
+  if (peer) { peer.destroy(); }
+  peer = new Peer(undefined, PEERJS_CONFIG);
+
+  peer.on('open', () => {
+    conn = peer.connect(code, { reliable: true });
+    isHost = false; mySymbol = 'O';
+
+    conn.on('open', () => {
+      document.getElementById('join-dot').classList.add('connected');
+      document.getElementById('join-status').textContent = '¡Conectado!';
+    });
+
+    conn.on('data', handleData);
+    conn.on('close', onDisconnect);
+  });
+
+  peer.on('error', err => {
+    document.getElementById('join-status').textContent = 'No se pudo conectar';
+    document.getElementById('join-btn').disabled = false;
+    showToast('Código incorrecto o sala no disponible', 3000);
+  });
+}
+
+function handleData(data) {
+  if (data.type === 'welcome') {
+    mySymbol = data.symbol;
+    setTimeout(() => startGame(), 400);
+  } else if (data.type === 'move') {
+    applyMove(data.index);
+  } else if (data.type === 'rematch') {
+    rematchVotes++;
+    if (rematchVotes >= 2) { resetGame(); }
+    else { showToast('Tu rival quiere revancha...'); }
+  } else if (data.type === 'leave') {
+    showToast('Tu rival abandonó la partida', 3000);
+    setTimeout(() => goHome(), 2000);
+  }
+}
+
+function onDisconnect() {
+  gameActive = false;
+  showToast('Se perdió la conexión con el rival', 3500);
+  setTimeout(() => goHome(), 3000);
+}
+
+function startGame() {
+  board = Array(9).fill(null);
+  currentTurn = 'X';
+  gameActive = true;
+  rematchVotes = 0;
+
+  if (mySymbol === 'X') {
+    document.getElementById('label-x').textContent = 'Tú';
+    document.getElementById('label-o').textContent = 'Rival';
+  } else {
+    document.getElementById('label-x').textContent = 'Rival';
+    document.getElementById('label-o').textContent = 'Tú';
+  }
+
+  document.getElementById('result-overlay').classList.remove('show');
+  renderBoard();
+  updateTurnUI();
+  show('game');
+}
+
+function resetGame() {
+  board = Array(9).fill(null);
+  currentTurn = 'X';
+  gameActive = true;
+  rematchVotes = 0;
+  document.getElementById('result-overlay').classList.remove('show');
+  renderBoard();
+  updateTurnUI();
+}
+
+function renderBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  board.forEach((val, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (val === 'X') { cell.classList.add('x-cell'); cell.textContent = '✕'; }
+    else if (val === 'O') { cell.classList.add('o-cell'); cell.textContent = '○'; }
+    else if (!gameActive || currentTurn !== mySymbol) { cell.classList.add('disabled'); }
+
+    cell.addEventListener('click', () => onCellClick(i));
+    el.appendChild(cell);
+  });
+}
+
+function onCellClick(i) {
+  if (!gameActive || board[i] || currentTurn !== mySymbol) return;
+  applyMove(i);
+  if (conn && conn.open) conn.send({ type: 'move', index: i });
+}
+
+function applyMove(i) {
+  if (!gameActive || board[i]) return;
+  board[i] = currentTurn;
+
+  const winner = checkWinner();
+  if (winner) {
+    gameActive = false;
+    renderBoardWithWin(winner.cells);
+    setTimeout(() => showResult(winner.symbol), 600);
+    if (winner.symbol === 'X') scores.X++;
+    else scores.O++;
+    updateScores();
+    return;
+  }
+
+  if (board.every(c => c)) {
+    gameActive = false;
+    renderBoard();
+    setTimeout(() => showResult(null), 300);
+    scores.tie++;
+    updateScores();
+    return;
+  }
+
+  currentTurn = currentTurn === 'X' ? 'O' : 'X';
+  renderBoard();
+  updateTurnUI();
+}
+
+function checkWinner() {
+  for (const [a,b,c] of WINS) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c])
+      return { symbol: board[a], cells: [a,b,c] };
+  }
+  return null;
+}
+
+function renderBoardWithWin(winCells) {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  board.forEach((val, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell disabled';
+    if (val === 'X') { cell.classList.add('x-cell'); cell.textContent = '✕'; }
+    else if (val === 'O') { cell.classList.add('o-cell'); cell.textContent = '○'; }
+    if (winCells.includes(i)) cell.classList.add('win-cell');
+    el.appendChild(cell);
+  });
+}
+
+function updateTurnUI() {
+  const myTurn = currentTurn === mySymbol;
+  const xActive = currentTurn === 'X';
+
+  document.getElementById('badge-x').classList.toggle('active-turn', xActive);
+  document.getElementById('badge-o').classList.toggle('active-turn', !xActive);
+
+  document.getElementById('turn-text').textContent = myTurn ? '¡Es tu turno!' : 'Turno del rival';
+}
+
+function showResult(symbol) {
+  const overlay = document.getElementById('result-overlay');
+  const emoji = document.getElementById('result-emoji');
+  const title = document.getElementById('result-title');
+  const sub = document.getElementById('result-sub');
+
+  if (!symbol) {
+    emoji.textContent = '🤝';
+    title.textContent = '¡Empate!';
+    sub.textContent = 'Ninguno pudo con el otro';
+  } else if (symbol === mySymbol) {
+    emoji.textContent = '🏆';
+    title.textContent = '¡Ganaste!';
+    sub.textContent = 'Eres demasiado bueno';
+  } else {
+    emoji.textContent = '😔';
+    title.textContent = '¡Perdiste!';
+    sub.textContent = 'El rival fue más rápido';
+  }
+
+  overlay.classList.add('show');
+}
+
+function updateScores() {
+  document.getElementById('score-x').textContent = scores.X;
+  document.getElementById('score-o').textContent = scores.O;
+  document.getElementById('score-tie').textContent = scores.tie;
+}
+
+function requestRematch() {
+  rematchVotes++;
+  if (conn && conn.open) conn.send({ type: 'rematch' });
+  if (rematchVotes >= 2) { resetGame(); }
+  else { showToast('Pediste revancha, esperando rival...'); }
+  document.getElementById('rematch-btn').disabled = true;
+  document.getElementById('rematch-btn').textContent = 'Esperando revancha...';
+}
+
+function leaveGame() {
+  if (conn && conn.open) conn.send({ type: 'leave' });
+  document.getElementById('result-overlay').classList.remove('show');
+  goHome();
+}
+
+function copyCode() {
+  const code = document.getElementById('room-code-display').textContent;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => showToast('Código copiado ✓'));
+  } else {
+    showToast('Código: ' + code, 4000);
+  }
+}
+
+function shareCode() {
+  const code = document.getElementById('room-code-display').textContent;
+  const msg = `¡Únete a mi partida de 3 en raya! Código: ${code}`;
+  if (navigator.share) {
+    navigator.share({ title: '3 en Raya Online', text: msg });
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(msg).then(() => showToast('Mensaje copiado ✓'));
+  } else {
+    showToast(msg, 5000);
+  }
+}
+
+document.getElementById('join-input').addEventListener('input', function() {
+  this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+});
+document.getElementById('join-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') doJoin();
+});
+</script>
+</body>
+</html>
